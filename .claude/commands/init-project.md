@@ -1,5 +1,5 @@
 ---
-description: One-time setup for a repo created from this template. Detects the stack and fills placeholders.
+description: Set up a repo created (or cloned) from this template; safe to re-run. Detects the stack and fills placeholders.
 argument-hint: "[optional notes about the stack, e.g. 'Next.js + pnpm']"
 ---
 
@@ -8,10 +8,24 @@ template. Follow these steps in order. **Never overwrite or delete a file
 without first showing the change and getting a yes.** Notes from the user, if
 any: $ARGUMENTS
 
+**Safe to re-run.** If this command already ran, skip steps whose work is done
+(no `TEMPLATE-ONLY` markers, no files marked `TEMPLATE-ONLY-FILE`) and only
+fill the `TODO(init)` placeholders that remain. A good time to re-run is after
+the first real manifest (e.g. `package.json`, `pyproject.toml`) exists.
+
 ## 1. Confirm where you are
-- Run `git remote -v` and `git log --oneline | head -5`. If this looks like the
-  template repo itself (e.g. remote name contains `template`, or the user says
-  so), stop and ask before going further.
+- Run `git remote -v` and `git log --oneline | head -5`. If this is the
+  template repo itself (the user says so), stop.
+- If `origin` points at the template (e.g. its name contains `template`), the
+  repo was probably made with `git clone` rather than GitHub's "Use this
+  template". Explain this, then offer one of these (show the commands, run
+  only after a yes):
+  - Keep the template's history, point at the new repo:
+    `git remote set-url origin <new repo URL>`
+  - Start with fresh history (one clean first commit):
+    `rm -rf .git && git init -b main && git add -A && git commit -m "Initial commit from template" && git remote add origin <new repo URL>`
+  - Or no remote for now: `git remote remove origin`.
+  Ask for the new repo URL; don't guess it. Don't push.
 - Check `git status`. If there are uncommitted changes, ask whether to continue.
 
 ## 2. Detect the stack (read-only)
@@ -25,8 +39,15 @@ Read scripts in them (e.g. `package.json` `scripts`, Makefile targets) and any
 lint/format config (`.eslintrc*`, `ruff.toml`, `.prettierrc*`, `rustfmt.toml`,
 `.editorconfig`).
 
-If nothing is found (brand-new repo), ask the user which stack they plan to
-use, or offer to leave the placeholders as `TODO(init)` for later.
+**If nothing is found (empty repo):** use the stack notes in the arguments
+above if given (e.g. `/init-project Python, uv, pytest, ruff`). Otherwise ask
+for: language, package manager, test runner, linter/formatter. Then propose
+that stack's conventional commands (e.g. for Python + uv: `uv sync`,
+`uv run pytest`, `uv run pytest path/to/test_x.py::test_name`,
+`uv run ruff check . && uv run ruff format --check .`) and label them
+**"proposed, no project files yet"**. Don't create manifests or app code.
+For anything the user hasn't decided, leave `TODO(init)` and tell them to
+re-run `/init-project` later.
 
 ## 3. Propose values, then ask
 Show one short table and ask the user to confirm or correct it:
