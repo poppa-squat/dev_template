@@ -124,6 +124,14 @@ commands. `$ROOT_WORKTREE_PATH` is the main checkout, e.g.
 `cp $ROOT_WORKTREE_PATH/.env .env`. The template ships empty lists (no-ops);
 `/init-project` fills them in.
 
+## Template-only content
+
+Text that only makes sense in the template is marked so `/init-project` can
+remove it: blocks between `<!-- TEMPLATE-ONLY:START -->` and
+`<!-- TEMPLATE-ONLY:END -->`, and whole plan files containing
+`<!-- TEMPLATE-ONLY-FILE -->` on their second line (the template's own build
+plans and `000-example.md`). Mark new template plans the same way.
+
 ## Claude Code commands
 
 | Command | What it does |
