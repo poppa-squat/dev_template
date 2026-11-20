@@ -1,0 +1,3 @@
+# Template tooling (scripts/ is Python). /init-project appends stack entries below.
+__pycache__/
+.pytest_cache/
