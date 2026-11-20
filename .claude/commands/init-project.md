@@ -55,12 +55,14 @@ Prefer commands that already exist in the repo over invented ones.
 4. `README.md`: offer to replace it with a short project stub (project name,
    one-line description, the commands, link to `docs/WORKFLOW.md`). Template
    text lives between `TEMPLATE-ONLY` markers; remove it either way.
-5. Delete `docs/plans/000-example.md`.
+5. Delete the template's own plans: every file in `docs/plans/` that contains
+   `TEMPLATE-ONLY-FILE` (list them with `grep -l TEMPLATE-ONLY-FILE docs/plans/*.md`;
+   this includes `000-example.md`). Keep `docs/plans/_template.md`.
 6. Remove `.claude/commands/init-project.md` only if the user asks (it is
    harmless to keep).
 
 ## 5. Verify
-- `grep -rn "TODO(init)\|TEMPLATE-ONLY" AGENTS.md README.md .cursor/` prints
+- `grep -rn "TODO(init)\|TEMPLATE-ONLY" AGENTS.md README.md .cursor/ docs/plans/` prints
   nothing (or only items the user chose to leave).
 - `python -m json.tool .cursor/worktrees.json` succeeds.
 - `uv run --with pytest pytest scripts/ -q` passes (if `uv` is missing, tell the
