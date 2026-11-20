@@ -1,0 +1,30 @@
+#!/bin/sh
+# Optional pre-commit hook: block commits that touch files outside the
+# current plan task's `files:` list.
+#
+# Install (per clone):  git config core.hooksPath scripts/hooks
+# Use:                  PLAN_TASK=docs/plans/001-name.md:3 git commit ...
+#                       (or `export PLAN_TASK=...` for the whole task session)
+# Without PLAN_TASK set, the hook does nothing and the commit proceeds.
+
+if [ -z "$PLAN_TASK" ]; then
+    exit 0
+fi
+
+plan="${PLAN_TASK%:*}"
+task="${PLAN_TASK##*:}"
+if [ "$plan" = "$PLAN_TASK" ] || [ -z "$task" ]; then
+    echo "pre-commit: PLAN_TASK must look like docs/plans/001-name.md:3" >&2
+    exit 1
+fi
+
+root="$(git rev-parse --show-toplevel)"
+script="$root/scripts/check_plan_files.py"
+
+if command -v uv >/dev/null 2>&1; then
+    exec uv run --quiet "$script" "$plan" "$task" --staged
+elif command -v python3 >/dev/null 2>&1; then
+    exec python3 "$script" "$plan" "$task" --staged
+else
+    exec python "$script" "$plan" "$task" --staged
+fi
