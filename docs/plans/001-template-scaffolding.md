@@ -1,4 +1,5 @@
 # Feature: template scaffolding
+<!-- TEMPLATE-ONLY-FILE: /init-project deletes this file -->
 
 ## Goal
 Turn the skeleton template into the full workflow scaffolding: plan/decision

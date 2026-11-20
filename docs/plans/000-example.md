@@ -1,4 +1,5 @@
 # Feature: example plan (template only; /init-project deletes this file)
+<!-- TEMPLATE-ONLY-FILE: /init-project deletes this file -->
 
 ## Goal
 Show the plan format and give `scripts/check_plan_files.py` something to run against.
