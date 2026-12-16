@@ -52,3 +52,16 @@ replaced by a pointer to the commands that `/init-project` fills in `AGENTS.md`.
 
 ## Review
 <!-- Filled in after the build: misses, unplanned extras, deviations. -->
+
+### Build notes (2026-12-16, before review)
+- Hand check: in a scratch clone, `task_worktree.py start 004 1`, a commit in
+  `.worktrees/004-1`, then `finish 004 1` fast-forwarded `main`, removed the
+  worktree and branch, and left `git status` clean (`.worktrees/` is ignored).
+  `docs/build-task.md` uses no `TODO(init)` value: it points at the Build,
+  Test and Lint/format lines of `AGENTS.md`.
+- Deviation, task 5: the plan template's Integration line says
+  `depends on: 1, 2` instead of `all`, matching the rule that dependencies
+  are task numbers.
+- Tasks were committed in order on one branch (no worktrees, since the script
+  arrived in task 1); each was scope-checked with `--base HEAD` before its
+  commit.
