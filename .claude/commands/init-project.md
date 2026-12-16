@@ -53,13 +53,15 @@ re-run `/init-project` later.
 Show one short table and ask the user to confirm or correct it:
 - Install, Build, Test, Run one test, Lint/format commands
 - Code style bullets (3-6 lines: formatter, naming, import style, error handling)
-- Worktree setup commands for `.cursor/worktrees.json` (usually the install
-  command; plus copying untracked local files such as
+- Worktree setup commands for `.cursor/worktrees.json`, run by both
+  `scripts/task_worktree.py start` and Cursor (usually the install command; plus copying untracked local files such as
   `cp $ROOT_WORKTREE_PATH/.env .env` on Unix, with the equivalent for the
   Windows shell in `setup-worktree-windows`, only if those files exist)
 - Shared files for this stack (manifests, lockfiles, registries, config) to
   name in the Parallel work section of `AGENTS.md`
-- `.gitignore` entries for build output and caches
+- `.gitignore` entries for build output and caches (keep `.claude/worktrees/`)
+- If the default branch isn't `main`, say that `scripts/task_worktree.py`
+  assumes `main` and offer to rename the branch (don't do it without a yes)
 
 Prefer commands that already exist in the repo over invented ones.
 
