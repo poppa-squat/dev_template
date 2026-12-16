@@ -66,6 +66,14 @@ replaced by a pointer to the commands that `/init-project` fills in `AGENTS.md`.
 - Deviation, task 5: the plan template's Integration line says
   `depends on: 1, 2` instead of `all`, matching the rule that dependencies
   are task numbers.
+- Task 7 (added after the user said plan 005 skipped worktrees because only
+  Cursor agents used them): checked against the Claude Code worktree docs
+  (code.claude.com/docs/en/worktrees). `EnterWorktree` enters paths under
+  `.claude/worktrees/` without a prompt; `claude --worktree NNN-N` reopens an
+  existing folder there and leaves a `task/` branch as it is. `finish` gained
+  two cases, each tested: run inside its own worktree it merges and keeps the
+  folder; run again from the main checkout it removes the merged folder.
+  Not yet tried in a live Claude Code session.
 - Tasks were committed in order on one branch (no worktrees, since the script
   arrived in task 1); each was scope-checked with `--base HEAD` before its
   commit.

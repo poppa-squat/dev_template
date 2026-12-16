@@ -1,5 +1,5 @@
 # Template tooling (scripts/ is Python). /init-project appends stack entries below.
 __pycache__/
 .pytest_cache/
-# Per-task worktrees made by scripts/task_worktree.py
-.worktrees/
+# Per-task worktrees made by scripts/task_worktree.py and Claude Code
+.claude/worktrees/

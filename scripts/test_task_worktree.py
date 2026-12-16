@@ -58,7 +58,7 @@ def repo(tmp_path: Path) -> Path:
     git(root, "init", "-q", "-b", "main")
     setup = ['echo "$ROOT_WORKTREE_PATH" > setup-ran.txt']
     write(root, ".cursor/worktrees.json", json.dumps({"setup-worktree": setup}))
-    write(root, ".gitignore", ".worktrees/\nsetup-ran.txt\n")
+    write(root, ".gitignore", ".claude/worktrees/\nsetup-ran.txt\n")
     write(root, "a.txt", "one\ntwo\nthree\n")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "init")
@@ -78,7 +78,7 @@ def run(cwd: Path, *args: str) -> subprocess.CompletedProcess:
 def started(repo: Path, task: str = "2") -> Path:
     result = run(repo, "start", "docs/plans/003-x.md", task)
     assert result.returncode == 0, result.stderr
-    return repo / ".worktrees" / f"003-{task}"
+    return repo / ".claude" / "worktrees" / f"003-{task}"
 
 
 def test_start_makes_worktree_branch_and_runs_setup(repo):
@@ -102,7 +102,7 @@ def test_start_inside_another_worktree_does_nothing(repo, tmp_path):
     result = run(other, "start", "003", "2")
     assert result.returncode == 0
     assert "Already in worktree" in result.stdout
-    assert not (repo / ".worktrees").exists()
+    assert not (repo / ".claude" / "worktrees").exists()
 
 
 def test_bad_plan_is_usage_error(repo):
@@ -190,3 +190,25 @@ def test_finish_from_inside_foreign_worktree_leaves_it(repo, tmp_path):
     assert result.returncode == 0, result.stderr
     assert git(repo, "log", "-1", "--format=%s") == "task 2"
     assert other.exists()
+
+
+def test_finish_from_inside_its_worktree_merges_and_keeps_it(repo):
+    wt = started(repo)
+    commit(wt, "b.txt", "b\n", "task 2")
+    result = run(wt, "finish", "003", "2")
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "log", "-1", "--format=%s") == "task 2"
+    assert wt.exists()
+    assert "Kept worktree" in result.stdout
+
+
+def test_finish_again_from_main_checkout_cleans_up_merged_worktree(repo):
+    wt = started(repo)
+    commit(wt, "b.txt", "b\n", "task 2")
+    assert run(wt, "finish", "003", "2").returncode == 0
+    result = run(repo, "finish", "003", "2")
+    assert result.returncode == 0, result.stderr
+    assert "already merged" in result.stdout
+    assert not wt.exists()
+    assert git(repo, "branch", "--list", "task/003-2") == ""
+    assert git(repo, "log", "-1", "--format=%s") == "task 2"

@@ -10,14 +10,19 @@ Usage:
 
 <plan> is a plan path (docs/plans/003-x.md) or its number (003).
 
-start:  creates `.worktrees/NNN-N` on branch `task/NNN-N` from main and runs
-        the setup commands in `.cursor/worktrees.json` there (with
+start:  creates `.claude/worktrees/NNN-N` on branch `task/NNN-N` from main
+        and runs the setup commands in `.cursor/worktrees.json` there (with
         ROOT_WORKTREE_PATH set to the main checkout). If it already exists,
         it is reused. If run inside a worktree some tool already made (e.g.
-        Cursor's), it does nothing: build there.
+        Cursor's), it does nothing: build there. The folder is where Claude
+        Code keeps its own worktrees, so a Claude Code agent can enter it
+        with `EnterWorktree` without a prompt, or open it with
+        `claude --worktree NNN-N`.
 finish: run after the task is committed. Rebases the task branch onto main if
         main has moved; then fast-forwards main in the main checkout and
-        removes the worktree and branch (only ones `start` made).
+        removes the worktree and branch (only ones `start` made, and not
+        while run from inside the worktree: then run `finish` again from the
+        main checkout once you have left it, which only cleans up).
 
 Exit codes: 0 done, 1 failed (message on stderr; nothing half-done is left),
 2 bad arguments, 3 rebased onto new main commits: re-run the task's checks
@@ -39,7 +44,7 @@ import time
 from pathlib import Path
 
 MAIN = "main"
-WORKTREES_DIR = ".worktrees"
+WORKTREES_DIR = ".claude/worktrees"
 SETUP_FILE = Path(".cursor/worktrees.json")
 LOCK_RETRIES = 20
 LOCK_WAIT_SECONDS = 0.5
@@ -190,8 +195,25 @@ def is_ancestor(cwd: Path, ancestor: str, descendant: str) -> bool:
     return result.returncode == 0
 
 
+def is_inside(cwd: Path, path: Path) -> bool:
+    return cwd.resolve().is_relative_to(path.resolve())
+
+
+def branch_moved(cwd: Path, branch: str) -> bool:
+    """Whether branch has moved since it was created (committed or rebased)."""
+    result = git(cwd, "reflog", "show", "--format=%H", branch, "--", check=False)
+    return len(result.stdout.split()) > 1
+
+
+def remove_worktree(root: Path, path: Path, branch: str) -> None:
+    git(root, "worktree", "remove", str(path))
+    git(root, "branch", "-d", branch)
+    print(f"Removed worktree {path} and branch {branch}.")
+
+
 def finish(plan: str, task: int, cwd: Path) -> int:
     path, made_by_start = find_worktree(plan, task, cwd)
+    inside = is_inside(cwd, path)
     root = main_checkout(path)
     if current_branch(root) != MAIN:
         raise TaskError(f"the main checkout {root} is not on {MAIN}")
@@ -202,6 +224,10 @@ def finish(plan: str, task: int, cwd: Path) -> int:
         )
     ahead = int(git(path, "rev-list", "--count", f"{MAIN}..{branch}").stdout)
     if ahead == 0:
+        if made_by_start and not inside and branch_moved(root, branch):
+            print(f"{branch} is already merged into {MAIN}.")
+            remove_worktree(root, path, branch)
+            return 0
         raise TaskError(f"{branch} has no commits that {MAIN} lacks; nothing to merge")
 
     if not is_ancestor(path, MAIN, branch):
@@ -225,10 +251,14 @@ def finish(plan: str, task: int, cwd: Path) -> int:
         return EXIT_REBASED
     head = git(root, "log", "-1", "--format=%h %s", MAIN).stdout.strip()
     print(f"Merged {branch} into {MAIN}: {head}")
-    if made_by_start:
-        git(root, "worktree", "remove", str(path))
-        git(root, "branch", "-d", branch)
-        print(f"Removed worktree {path} and branch {branch}.")
+    if made_by_start and not inside:
+        remove_worktree(root, path, branch)
+    elif made_by_start:
+        print(
+            f"Kept worktree {path} because you are inside it. Leave it (Claude "
+            "Code: ExitWorktree, keeping it), then run finish again from the "
+            "main checkout to remove it."
+        )
     else:
         print(f"Left worktree {path} in place; the tool that made it cleans it up.")
     return 0

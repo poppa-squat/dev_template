@@ -59,7 +59,7 @@ Show one short table and ask the user to confirm or correct it:
   Windows shell in `setup-worktree-windows`, only if those files exist)
 - Shared files for this stack (manifests, lockfiles, registries, config) to
   name in the Parallel work section of `AGENTS.md`
-- `.gitignore` entries for build output and caches (keep `.worktrees/`)
+- `.gitignore` entries for build output and caches (keep `.claude/worktrees/`)
 - If the default branch isn't `main`, say that `scripts/task_worktree.py`
   assumes `main` and offer to rename the branch (don't do it without a yes)
 

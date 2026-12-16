@@ -33,11 +33,19 @@ time can't overwrite each other.
 uv run scripts/task_worktree.py start <plan> <N>
 ```
 
-This makes `.worktrees/NNN-N` on branch `task/NNN-N` from `main` and installs
-dependencies there (the setup commands in `.cursor/worktrees.json`). `cd` into
-the path it prints and do every later step there. If your tool already put you
-in a worktree (e.g. Cursor's worktree mode), the script says so: stay where
-you are.
+This makes `.claude/worktrees/NNN-N` on branch `task/NNN-N` from `main` and
+installs dependencies there (the setup commands in `.cursor/worktrees.json`).
+Then move into it and do every later step there:
+
+- **Claude Code:** call the `EnterWorktree` tool with the path it printed. Claude
+  Code then runs your commands there and blocks edits to the main checkout, so
+  a slip can't touch another task's files. Without that tool, `cd` into the
+  path and give every file tool a path inside the worktree.
+- **Cursor and other tools:** `cd` into the path it printed.
+
+If your tool already put you in a worktree (Cursor's worktree mode, a session
+started with `claude --worktree NNN-N`, or a subagent with
+`isolation: worktree`), the script says so: stay where you are.
 
 ## 4. Understand
 - Read every existing file in `files:` and the code it calls or is called by.
@@ -77,8 +85,9 @@ it pass.
 - Don't tick the checkbox or edit the plan; review does that. Don't push.
 
 ## 8. Merge back
-From the main checkout (`cd` back to it first, since your worktree gets
-removed):
+Leave the worktree first, since `finish` removes it: in Claude Code, call
+`ExitWorktree` and keep the worktree (the script removes it); elsewhere, `cd`
+back to the main checkout. Then, from the main checkout:
 
 ```sh
 uv run scripts/task_worktree.py finish <plan> <N>
@@ -87,7 +96,11 @@ uv run scripts/task_worktree.py finish <plan> <N>
 - Exit 0: `main` was fast-forwarded to your commit, and the worktree and
   branch are gone.
 - Exit 3: other tasks merged first, so your commit was rebased onto the new
-  `main`. `cd` into the worktree, run step 6 again, then run `finish` again.
+  `main`. Go back into the worktree (`EnterWorktree` with its path, or `cd`),
+  run step 6 again, leave it, then run `finish` again.
+- If you can't leave the worktree (a `claude --worktree` session), run
+  `finish` inside it: it merges and keeps the worktree. Run `finish` again
+  from the main checkout later to remove it.
 - Exit 1: stop and report the message. A rebase conflict means another task
   touched the same lines; uncommitted changes in the main checkout that block
   the merge are someone else's work. Never discard or overwrite either.

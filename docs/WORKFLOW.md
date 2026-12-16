@@ -140,8 +140,8 @@ files.
 agents when to run it:
 
 ```sh
-uv run scripts/task_worktree.py start 003 2    # .worktrees/003-2 on branch task/003-2, deps installed
-# ...agent works in .worktrees/003-2, commits...
+uv run scripts/task_worktree.py start 003 2    # .claude/worktrees/003-2 on branch task/003-2, deps installed
+# ...agent works in .claude/worktrees/003-2, commits...
 uv run scripts/task_worktree.py finish 003 2   # from the main checkout
 ```
 
@@ -155,10 +155,27 @@ time are safe: the fast-forward is atomic and the loser rebases. It stops
 would be overwritten, and leaves everything as it was. `main` only ever moves
 forward, so there are no merge commits.
 
-The worktrees live in `.worktrees/` (git-ignored) inside the repo, so tools
-that keep the shell inside the project folder can `cd` into them. If a tool
-made its own worktree (Cursor's worktree mode), `start` does nothing and
-`finish`, run inside it, merges it but leaves its removal to that tool.
+The worktrees live in `.claude/worktrees/` (git-ignored) inside the repo, so
+tools that keep the shell inside the project folder can `cd` into them. It is
+also where Claude Code keeps its own worktrees, which makes them work the same
+for Claude Code agents as for Cursor agents:
+
+- A Claude Code agent enters the task's worktree with its `EnterWorktree` tool
+  (no permission prompt under `.claude/worktrees/`). While inside, Claude Code
+  blocks edits and commands aimed at the main checkout, so it can't overwrite
+  another task's files. Before `finish` it leaves with `ExitWorktree`, keeping
+  the worktree for the script to remove.
+- To run several Claude Code agents at once, open one terminal per task and
+  run `/build-task <plan> <N>` in each. You can also start a session already
+  inside a task's worktree: run `start` first, then
+  `claude --worktree NNN-N`, which opens the existing folder instead of making
+  a new one.
+- `finish` run from inside the task's own worktree merges it but keeps the
+  folder; running `finish` again from the main checkout removes it.
+
+If a tool made its own worktree (Cursor's worktree mode, or a Claude Code
+subagent with `isolation: worktree`), `start` does nothing and `finish`, run
+inside it, merges it but leaves its removal to that tool.
 
 Both `start` and Cursor run `.cursor/worktrees.json` when they create a
 worktree, for setup such as installing dependencies. Keys: `setup-worktree-unix`,
