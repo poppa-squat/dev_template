@@ -30,6 +30,8 @@ replaced by a pointer to the commands that `/init-project` fills in `AGENTS.md`.
   `/init-project` needs no new placeholders.
 - `scripts/` stays Python stdlib only, like `check_plan_files.py`.
 - `AGENTS.md` stays under 100 lines (the `/init-project` check).
+- Task 7 was added after the first build, so it runs after Integration and
+  edits `.gitignore` and `.claude/commands/init-project.md` itself.
 
 ## Reuse
 - `scripts/task_worktree.py` and its tests are copied from `notes` unchanged.
@@ -43,6 +45,8 @@ replaced by a pointer to the commands that `/init-project` fills in `AGENTS.md`.
 - [ ] 4. Bug log: `docs/bugs.md` with the entry template and no entries | files: docs/bugs.md | depends on: none | done when: `grep -q "### B000" docs/bugs.md`
 - [ ] 5. Plan sections: optional Context, Reuse, Verification and Future directions in the plan template and `/new-plan`; written-down shared-file exceptions and hand checks | files: docs/plans/_template.md, .claude/commands/new-plan.md | depends on: none | done when: `grep -q "## Reuse" docs/plans/_template.md && grep -q "Reuse" .claude/commands/new-plan.md`
 - [ ] 6. Integration: AGENTS.md (commands, general lessons, bug rules), WORKFLOW.md (worktree build, per-task review, bugs, plan fixes), README, `.worktrees/` in .gitignore, `/init-project` notes, this plan | files: AGENTS.md, docs/WORKFLOW.md, README.md, .gitignore, .claude/commands/init-project.md, docs/plans/004-sync-process-from-notes.md | depends on: 1, 2, 3, 4, 5 | done when: `uv run --with pytest pytest scripts/ -q && test $(wc -l < AGENTS.md) -lt 100 && grep -q "^.worktrees/" .gitignore && grep -q "build-task" README.md`
+
+- [ ] 7. Worktrees for Claude Code agents too: task worktrees move to `.claude/worktrees/NNN-N`, so a Claude Code agent enters one with `EnterWorktree` (no prompt, and Claude Code then blocks edits to the main checkout) or opens it with `claude --worktree NNN-N`, and leaves with `ExitWorktree` before `finish` | files: scripts/task_worktree.py, scripts/test_task_worktree.py, docs/build-task.md, docs/WORKFLOW.md, .gitignore, .claude/commands/init-project.md, docs/plans/004-sync-process-from-notes.md | depends on: 6 | done when: `uv run --with pytest pytest scripts/ -q && grep -q "EnterWorktree" docs/build-task.md && grep -q "^.claude/worktrees/" .gitignore && ! grep -rq "\.worktrees/" scripts docs/build-task.md docs/WORKFLOW.md .gitignore`
 
 ## Verification
 - All tasks' done-when commands pass.
