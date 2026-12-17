@@ -1,0 +1,12 @@
+{
+  "shared_names": [
+    "pyproject.toml",
+    "uv.lock",
+    ".python-version",
+    "conftest.py",
+    "__init__.py",
+    ".gitignore"
+  ],
+  "shared_paths": [".cursor/worktrees.json"],
+  "not_shared_prefixes": ["scripts/fixtures/"]
+}

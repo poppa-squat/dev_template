@@ -1,0 +1,5 @@
+{
+  "shared_names": ["package.json"],
+  "shared_paths": ["config/app.yml"],
+  "not_shared_prefixes": ["testdata/"]
+}
