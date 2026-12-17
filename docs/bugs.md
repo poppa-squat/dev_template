@@ -31,6 +31,22 @@ A bug found in review gets an entry too; say which review found it under **Sympt
 
 ## Entries
 
+### B003: a source suffix without a dot makes unrelated files source files
+- **Date:** 2026-12-17
+- **Status:** fixed
+- **Commit:** Fix B003: process_config.py rejects source_suffixes entries without a leading dot
+- **Area:** scripts
+
+**Symptom:** Found in the review of plan 005 task 5. With `source_suffixes: ["py"]` (a typo `/init-project` could write), `check_folder_docs.py` treated any file whose name ends in `py`, such as `happy`, as a source file, and demanded that its folder README name it. An empty entry made every file a source file.
+
+**Cause:** `scripts/check_folder_docs.py` tests `name.endswith(source_suffixes)`, and `load` in `scripts/process_config.py` checked only that the value is a list of strings.
+
+**Fix:** `load` raises `ConfigError` when a `source_suffixes` entry doesn't start with a dot or is only a dot. Checked at load time so every script that reads the config gets the same error, and `check_folder_docs.py` exits 2 with it.
+
+**Test:** `scripts/test_process_config.py::test_source_suffix_without_dot_raises` and `::test_source_suffixes_with_dots_load`.
+
+**Follow-ups:** none.
+
 ### B002: a short `skip_paths` entry hides unrelated missing paths
 - **Date:** 2026-12-17
 - **Status:** fixed

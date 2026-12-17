@@ -93,3 +93,15 @@ def test_path_argument_beats_env_var(tmp_path, monkeypatch):
     arg_file = write(arg_dir, {"skip_paths": ["arg/"]})
     monkeypatch.setenv(process_config.ENV_VAR, str(env_file))
     assert load(arg_file)["skip_paths"] == ["arg/"]
+
+
+@pytest.mark.parametrize("value", [["py"], [".py", "ts"], [""], ["."]])
+def test_source_suffix_without_dot_raises(tmp_path, value):
+    # B003: `py` would make every file ending in "py" (e.g. `happy`) a source file.
+    with pytest.raises(ConfigError, match="`source_suffixes` entries must start with"):
+        load(write(tmp_path, {"source_suffixes": value}))
+
+
+def test_source_suffixes_with_dots_load(tmp_path):
+    config = load(write(tmp_path, {"source_suffixes": [".rs", ".d.ts"]}))
+    assert config["source_suffixes"] == [".rs", ".d.ts"]
