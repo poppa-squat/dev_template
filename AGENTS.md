@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Rules for every coding agent in this repo (Claude Code, Cursor, subagents).
-Full workflow and reasons: `docs/WORKFLOW.md`.
+Full workflow and reasons: `docs/WORKFLOW.md`. What the repo holds: `README.md`.
 
 <!-- TEMPLATE-ONLY:START -->
 > This is the template version. Run `/init-project` in a new repo to fill in
