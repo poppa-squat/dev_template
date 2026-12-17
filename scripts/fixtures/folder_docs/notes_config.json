@@ -1,0 +1,9 @@
+{
+  "source_suffixes": [".py", ".ts", ".tsx"],
+  "path_prefixes": ["backend/", "frontend/", "agent/", "scripts/", "tests/", "docs/", "src/"],
+  "path_lookup_dirs": [".", "frontend"],
+  "skip_dirs": [".git", ".venv", "node_modules", ".worktrees", "__pycache__", ".pytest_cache", ".ruff_cache"],
+  "skip_rel_dirs": ["data", "frontend/dist", "scripts/fixtures"],
+  "skip_paths": ["frontend/dist", "node_modules"],
+  "unchecked_docs": ["docs/bugs.md"]
+}
