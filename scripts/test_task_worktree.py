@@ -212,3 +212,292 @@ def test_finish_again_from_main_checkout_cleans_up_merged_worktree(repo):
     assert not wt.exists()
     assert git(repo, "branch", "--list", "task/003-2") == ""
     assert git(repo, "log", "-1", "--format=%s") == "task 2"
+
+
+# --- plan branches -----------------------------------------------------------
+
+
+def plan_started(repo: Path) -> None:
+    result = run(repo, "plan-start", "003")
+    assert result.returncode == 0, result.stderr
+
+
+def started_into(repo: Path, task: str, branch: str = "plan/003") -> Path:
+    result = run(repo, "start", "003", task, "--into", branch)
+    assert result.returncode == 0, result.stderr
+    return repo / ".claude" / "worktrees" / f"003-{task}"
+
+
+def test_plan_start_creates_branch_from_main(repo):
+    result = run(repo, "plan-start", "docs/plans/003-x.md")
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "plan/003") == git(repo, "rev-parse", "main")
+    assert git(repo, "branch", "--show-current") == "main"
+
+
+def test_plan_start_twice_reuses_branch(repo):
+    plan_started(repo)
+    git(repo, "checkout", "-q", "plan/003")
+    commit(repo, "p.txt", "p\n", "plan work")
+    git(repo, "checkout", "-q", "main")
+    result = run(repo, "plan-start", "003")
+    assert result.returncode == 0
+    assert "Reusing" in result.stdout
+    assert git(repo, "log", "-1", "--format=%s", "plan/003") == "plan work"
+
+
+def test_start_into_branches_from_plan_branch(repo):
+    plan_started(repo)
+    git(repo, "checkout", "-q", "plan/003")
+    commit(repo, "p.txt", "p\n", "plan work")
+    git(repo, "checkout", "-q", "main")
+    wt = started_into(repo, "2")
+    assert git(wt, "branch", "--show-current") == "task/003-2"
+    assert (wt / "p.txt").exists()
+    assert (wt / "setup-ran.txt").exists()
+
+
+def test_start_into_missing_branch_fails(repo):
+    result = run(repo, "start", "003", "2", "--into", "plan/003")
+    assert result.returncode == 1
+    assert "plan-start" in result.stderr
+    assert not (repo / ".claude" / "worktrees").exists()
+
+
+def test_start_into_task_branch_is_usage_error(repo):
+    started(repo, "1")
+    result = run(repo, "start", "003", "2", "--into", "task/003-1")
+    assert result.returncode == 2
+    assert "plan/003" in result.stderr
+    assert not (repo / ".claude" / "worktrees" / "003-2").exists()
+
+
+def test_start_into_other_plans_branch_is_usage_error(repo):
+    git(repo, "branch", "plan/004")
+    result = run(repo, "start", "003", "2", "--into", "plan/004")
+    assert result.returncode == 2
+    assert not (repo / ".claude" / "worktrees").exists()
+
+
+def test_finish_into_task_branch_is_usage_error(repo):
+    plan_started(repo)
+    wt = started_into(repo, "2")
+    commit(wt, "b.txt", "b\n", "task 2")
+    git(repo, "branch", "task/003-9", "main")
+    result = run(repo, "finish", "003", "2", "--into", "task/003-9")
+    assert result.returncode == 2
+    assert git(repo, "log", "-1", "--format=%s", "task/003-9") == "init"
+    assert wt.exists()
+
+
+def test_finish_into_moves_plan_branch_not_main(repo):
+    plan_started(repo)
+    wt = started_into(repo, "2")
+    commit(wt, "b.txt", "b\n", "task 2")
+    result = run(repo, "finish", "003", "2", "--into", "plan/003")
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "log", "-1", "--format=%s", "plan/003") == "task 2"
+    assert git(repo, "log", "-1", "--format=%s", "main") == "init"
+    assert not (repo / "b.txt").exists()
+    assert not wt.exists()
+    assert git(repo, "branch", "--list", "task/003-2") == ""
+
+
+def test_two_tasks_finish_into_same_plan_branch(repo):
+    plan_started(repo)
+    wt2 = started_into(repo, "2")
+    wt3 = started_into(repo, "3")
+    commit(wt2, "b.txt", "b\n", "task 2")
+    commit(wt3, "c.txt", "c\n", "task 3")
+    assert run(repo, "finish", "003", "2", "--into", "plan/003").returncode == 0
+    first = run(repo, "finish", "003", "3", "--into", "plan/003")
+    assert first.returncode == 3, first.stderr
+    assert git(wt3, "log", "-2", "--format=%s").splitlines() == ["task 3", "task 2"]
+    second = run(repo, "finish", "003", "3", "--into", "plan/003")
+    assert second.returncode == 0, second.stderr
+    log = git(repo, "log", "--format=%s", "plan/003").splitlines()
+    assert log == ["task 3", "task 2", "init"]
+    assert git(repo, "log", "-1", "--format=%s", "main") == "init"
+
+
+def test_finish_into_plan_branch_checked_out_elsewhere_updates_that_checkout(
+    repo, tmp_path
+):
+    plan_started(repo)
+    other = tmp_path / "plan-wt"
+    git(repo, "worktree", "add", "-q", str(other), "plan/003")
+    wt = started_into(repo, "2")
+    commit(wt, "b.txt", "b\n", "task 2")
+    result = run(repo, "finish", "003", "2", "--into", "plan/003")
+    assert result.returncode == 0, result.stderr
+    assert (other / "b.txt").exists()
+    assert git(other, "status", "--porcelain") == ""
+
+
+def test_finish_into_conflict_aborts_rebase(repo):
+    plan_started(repo)
+    wt2 = started_into(repo, "2")
+    wt3 = started_into(repo, "3")
+    commit(wt2, "a.txt", "one\nTWO\nthree\n", "task 2")
+    commit(wt3, "a.txt", "one\nTHREE\nthree\n", "task 3")
+    assert run(repo, "finish", "003", "2", "--into", "plan/003").returncode == 0
+    result = run(repo, "finish", "003", "3", "--into", "plan/003")
+    assert result.returncode == 1
+    assert "a.txt" in result.stderr
+    assert git(wt3, "log", "-1", "--format=%s") == "task 3"
+    assert git(repo, "log", "-1", "--format=%s", "plan/003") == "task 2"
+
+
+def plan_with_task(repo: Path) -> None:
+    plan_started(repo)
+    wt = started_into(repo, "2")
+    commit(wt, "b.txt", "b\n", "task 2")
+    assert run(repo, "finish", "003", "2", "--into", "plan/003").returncode == 0
+
+
+def test_plan_merge_fast_forwards_main_and_deletes_plan_branch(repo):
+    plan_with_task(repo)
+    result = run(repo, "plan-merge", "003")
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "log", "-1", "--format=%s") == "task 2"
+    assert (repo / "b.txt").exists()
+    assert git(repo, "branch", "--list", "plan/003") == ""
+    assert not (repo / ".claude" / "worktrees" / "plan-003").exists()
+
+
+def test_plan_merge_rebases_when_main_moved_then_merges(repo):
+    plan_with_task(repo)
+    commit(repo, "c.txt", "c\n", "other work")
+    first = run(repo, "plan-merge", "003")
+    assert first.returncode == 3, first.stderr
+    wt = repo / ".claude" / "worktrees" / "plan-003"
+    assert git(wt, "log", "-2", "--format=%s").splitlines() == [
+        "task 2",
+        "other work",
+    ]
+    assert (wt / "setup-ran.txt").exists()
+    assert git(repo, "log", "-1", "--format=%s") == "other work"
+    second = run(repo, "plan-merge", "003")
+    assert second.returncode == 0, second.stderr
+    log = git(repo, "log", "--format=%s").splitlines()
+    assert log[:3] == ["task 2", "other work", "init"]
+    assert not wt.exists()
+    assert git(repo, "branch", "--list", "plan/003") == ""
+
+
+def test_plan_merge_conflict_aborts_and_keeps_plan_branch(repo):
+    plan_started(repo)
+    wt = started_into(repo, "2")
+    commit(wt, "a.txt", "one\nPLAN\nthree\n", "task 2")
+    assert run(repo, "finish", "003", "2", "--into", "plan/003").returncode == 0
+    commit(repo, "a.txt", "one\nMAIN\nthree\n", "other work")
+    result = run(repo, "plan-merge", "003")
+    assert result.returncode == 1
+    assert "a.txt" in result.stderr
+    assert git(repo, "log", "-1", "--format=%s", "plan/003") == "task 2"
+    assert git(repo, "log", "-1", "--format=%s") == "other work"
+
+
+def test_plan_merge_without_plan_branch_fails(repo):
+    result = run(repo, "plan-merge", "003")
+    assert result.returncode == 1
+    assert "doesn't exist" in result.stderr
+
+
+def test_plan_merge_without_plan_commits_fails(repo):
+    plan_started(repo)
+    result = run(repo, "plan-merge", "003")
+    assert result.returncode == 1
+    assert "nothing to merge" in result.stderr
+    assert git(repo, "branch", "--list", "plan/003") != ""
+
+
+def test_plan_merge_refuses_plan_branch_checked_out_elsewhere(repo, tmp_path):
+    plan_with_task(repo)
+    other = tmp_path / "plan-wt"
+    git(repo, "worktree", "add", "-q", str(other), "plan/003")
+    result = run(repo, "plan-merge", "003")
+    assert result.returncode == 1
+    assert "checked out" in result.stderr
+    assert git(repo, "log", "-1", "--format=%s") == "init"
+
+
+def test_plan_merge_keeps_unrelated_dirty_files_in_main_checkout(repo):
+    plan_with_task(repo)
+    write(repo, "a.txt", "user edit\n")
+    result = run(repo, "plan-merge", "003")
+    assert result.returncode == 0, result.stderr
+    assert (repo / "a.txt").read_text() == "user edit\n"
+    assert (repo / "b.txt").exists()
+
+
+def test_finish_into_plan_branch_from_inside_keeps_then_cleans_up(repo):
+    plan_started(repo)
+    wt = started_into(repo, "2")
+    commit(wt, "b.txt", "b\n", "task 2")
+    inside = run(wt, "finish", "003", "2", "--into", "plan/003")
+    assert inside.returncode == 0, inside.stderr
+    assert git(repo, "log", "-1", "--format=%s", "plan/003") == "task 2"
+    assert wt.exists()
+    again = run(repo, "finish", "003", "2", "--into", "plan/003")
+    assert again.returncode == 0, again.stderr
+    assert "already merged" in again.stdout
+    assert not wt.exists()
+    assert git(repo, "branch", "--list", "task/003-2") == ""
+
+
+# --- the plan checkout is not a task worktree (notes report 009, P1) ----------
+
+
+def plan_checkout(repo: Path) -> Path:
+    plan_started(repo)
+    path = repo / ".claude" / "worktrees" / "plan-003"
+    git(repo, "worktree", "add", "-q", str(path), "plan/003")
+    return path
+
+
+def test_start_inside_plan_checkout_refuses(repo):
+    pc = plan_checkout(repo)
+    result = run(pc, "start", "003", "2", "--into", "plan/003")
+    assert result.returncode == 1
+    assert "run start from the main checkout" in result.stderr
+    assert not (repo / ".claude" / "worktrees" / "003-2").exists()
+    assert git(repo, "branch", "--list", "task/003-2") == ""
+
+
+def test_start_inside_plan_branch_checkout_elsewhere_refuses(repo, tmp_path):
+    plan_started(repo)
+    other = tmp_path / "plan-wt"
+    git(repo, "worktree", "add", "-q", str(other), "plan/003")
+    result = run(other, "start", "003", "2", "--into", "plan/003")
+    assert result.returncode == 1
+    assert "run start from the main checkout" in result.stderr
+
+
+def test_finish_inside_plan_checkout_without_task_worktree_refuses(repo):
+    pc = plan_checkout(repo)
+    commit(pc, "p.txt", "p\n", "plan work")
+    result = run(pc, "finish", "003", "2")
+    assert result.returncode == 1
+    assert "main checkout" in result.stderr
+    assert git(repo, "log", "-1", "--format=%s") == "init"
+
+
+def test_plan_merge_from_inside_plan_checkout_refuses(repo):
+    pc = plan_checkout(repo)
+    commit(pc, "p.txt", "p\n", "plan work")
+    result = run(pc, "plan-merge", "003")
+    assert result.returncode == 1
+    assert "main checkout" in result.stderr
+    assert pc.exists()
+    assert git(repo, "log", "-1", "--format=%s") == "init"
+
+
+def test_plan_merge_removes_existing_plan_checkout(repo):
+    pc = plan_checkout(repo)
+    commit(pc, "p.txt", "p\n", "plan work")
+    result = run(repo, "plan-merge", "003")
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "log", "-1", "--format=%s") == "plan work"
+    assert not pc.exists()
+    assert git(repo, "branch", "--list", "plan/003") == ""
