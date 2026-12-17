@@ -419,3 +419,18 @@ def test_custom_config_for_another_stack(tmp_path: Path) -> None:
         "AGENTS.md:1: path core/src/gone.rs does not exist",
         "crates/core/src/README.md:1: source file parse.rs is not named",
     ]
+
+
+def test_skip_paths_match_whole_path_parts(repo: Path) -> None:
+    # B002: a short `skip_paths` entry such as `dist` skips `dist/...` and
+    # `x/dist/...`, but not a path that only contains it, like `docs/distribution.md`.
+    config = dict(process_config.DEFAULTS, skip_paths=["dist"])
+    s = check_folder_docs.Settings.from_config(config)
+    append(
+        repo / "AGENTS.md",
+        "`docs/dist` `docs/dist/x.js` `docs/distribution.md` `scripts/predist/x`\n",
+    )
+    assert problems(repo, s) == [
+        "AGENTS.md:4: path docs/distribution.md does not exist",
+        "AGENTS.md:4: path scripts/predist/x does not exist",
+    ]

@@ -22,8 +22,8 @@ Checks:
 2. In every `README.md` and `AGENTS.md`, each path exists. A path is a word
    inside backticks (commands included) that starts with one of
    `path_prefixes`. A `:line` or `::test` suffix is dropped. Words with `<`,
-   `*` or `NNN`, and words that are or contain one of `skip_paths` (build
-   outputs), are skipped. A path is looked up from DIR, then from each of
+   `*` or `NNN`, and words that hold one of `skip_paths` (build outputs) as
+   whole path parts, are skipped. A path is looked up from DIR, then from each of
    `path_lookup_dirs` below DIR.
 3. Every command has a wrapper in both `.claude/commands/` and
    `.cursor/commands/`, and each wrapper names `docs/<name>.md`, which exists.
@@ -183,10 +183,9 @@ def clean_word(word: str) -> str | None:
 
 
 def is_skipped_path(s: Settings, word: str) -> bool:
-    return any(
-        word == skip or word.startswith(skip + "/") or f"/{skip}" in word
-        for skip in s.skip_paths
-    )
+    """True when `word` is, starts with or holds one of `skip_paths` as whole parts."""
+    padded = f"/{word.strip('/')}/"
+    return any(f"/{skip}/" in padded for skip in s.skip_paths)
 
 
 def path_exists(s: Settings, root: Path, word: str) -> bool:

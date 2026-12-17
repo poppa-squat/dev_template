@@ -31,6 +31,22 @@ A bug found in review gets an entry too; say which review found it under **Sympt
 
 ## Entries
 
+### B002: a short `skip_paths` entry hides unrelated missing paths
+- **Date:** 2026-12-17
+- **Status:** fixed
+- **Commit:** Fix B002: skip_paths in check_folder_docs.py match whole path parts, not any text after a slash
+- **Area:** scripts
+
+**Symptom:** Found in the review of plan 005 task 5. With `skip_paths: ["dist"]` in `scripts/process_config.json`, a missing `docs/distribution.md` named in an `AGENTS.md` was skipped without a message, because the check matched `/dist` anywhere in the word.
+
+**Cause:** `is_skipped_path` in `scripts/check_folder_docs.py` tested `f"/{skip}" in word`, copied from `notes`, where the entries were long (`frontend/dist`, `node_modules`) and the slip never showed. Now `/init-project` fills the list in, often with short names like `dist`, `build` or `target`.
+
+**Fix:** A word is skipped only when an entry appears in it as whole path parts (`/word/` contains `/entry/`), which still covers `dist`, `dist/x` and `frontend/dist/x`.
+
+**Test:** `scripts/test_check_folder_docs.py::test_skip_paths_match_whole_path_parts` (and `test_skipped_words` still passes).
+
+**Follow-ups:** Port to `notes`, which has the same code.
+
 ### B001: `plan-merge` can't finish after it merged but failed to clean up
 - **Date:** 2026-12-17
 - **Status:** fixed
