@@ -53,9 +53,9 @@ Stop and say why if any of these fails:
   The orchestrator's own commits go there. Commit each change as soon as it is
   made, so the checkout is clean when a builder's `finish` fast-forwards it.
 - Run every `plan_status.py` command from now on in
-  `.claude/worktrees/plan-NNN`. The script reads the plan file of the checkout it runs in, and only `plan/NNN`
-  has the plan fixes and ticks made during the run; the main checkout's copy
-  is out of date.
+  `.claude/worktrees/plan-NNN`. The script reads the plan file of the
+  checkout it runs in, and only `plan/NNN` has the plan fixes and ticks made
+  during the run; the main checkout's copy is out of date.
 - If `docs/reports/NNN-short-name.md` (the plan's file name) doesn't exist on
   `plan/NNN`, copy `docs/reports/_template.md` to it there, fill in the plan,
   kind and start time, and commit: `Start the report for plan NNN.`
@@ -66,7 +66,8 @@ Stop and say why if any of these fails:
 Repeat until nothing is running and nothing more can start:
 1. `uv run scripts/plan_status.py NNN --branch plan/NNN`, in
    `.claude/worktrees/plan-NNN`, gives each task's state and the ready list.
-   A task is done once its commit is on `plan/NNN`, so its dependents can start before its review.
+   A task is done once its commit is on `plan/NNN`, so its dependents can
+   start before its review.
 2. Start a builder for each ready task that isn't running, isn't blocked by an
    open question and isn't already merged, so that at most **3 builders** run
    at once. Tell each to build into `plan/NNN`
@@ -170,8 +171,8 @@ Only on `NNN merge`, and only when the report's Status is `done`:
 - `uv run scripts/task_worktree.py plan-merge NNN`. It needs the main checkout
   on `main` and clean.
 - Exit 3: `main` had moved, so `plan/NNN` was rebased in
-  `.claude/worktrees/plan-NNN`. Run the full checks (step 9) there; if they pass, run `plan-merge` again. If they
-  fail, stop and report.
+  `.claude/worktrees/plan-NNN`. Run the full checks (step 9) there; if they
+  pass, run `plan-merge` again. If they fail, stop and report.
 - Exit 0: `main` now holds the plan. Say so in one line with the new `main`
   commit.
 - Exit 1: stop and report the message. Never discard or overwrite changes in
