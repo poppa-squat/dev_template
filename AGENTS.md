@@ -58,6 +58,7 @@ Full workflow and reasons: `docs/WORKFLOW.md`.
 
 - To build a plan task, follow `docs/build-task.md` (shortcut: `/build-task <plan> <N>` in Claude Code and Cursor).
 - Run the task's "done when" command and the plan scope check. Both must pass.
+- Before running the scope check, commit or stash other work in the checkout; it counts uncommitted files too.
 - Build each task in its own worktree and merge it back with `scripts/task_worktree.py` (`start`, then `finish`), as `docs/build-task.md` says.
 - One task = one commit. Don't tick the plan's checkbox; review does that.
 - A bug found while building a task gets its own bug commit and `docs/bugs.md` entry, not a place in the task's commit.
