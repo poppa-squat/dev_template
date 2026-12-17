@@ -109,7 +109,8 @@ Prefer commands that already exist in the repo over invented ones.
    write it, or offer to draft it from what they tell you.
 8. Delete the template's own plans: every file in `docs/plans/` that contains
    `TEMPLATE-ONLY-FILE` (list them with `grep -l TEMPLATE-ONLY-FILE docs/plans/*.md`;
-   this includes `000-example.md`). Keep `docs/plans/_template.md`.
+   this includes `000-example.md`). Keep `docs/plans/_template.md` and
+   `docs/plans/_fix-template.md`.
 9. Remove this command (`docs/init-project.md`,
    `.claude/commands/init-project.md` and `.cursor/commands/init-project.md`)
    only if the user asks (it is harmless to keep). Remove all three together,
