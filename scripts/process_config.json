@@ -1,0 +1,12 @@
+{
+  "shared_names": [".gitignore"],
+  "shared_paths": [".cursor/worktrees.json", ".claude/settings.json"],
+  "not_shared_prefixes": ["scripts/fixtures/"],
+  "source_suffixes": [".py"],
+  "path_prefixes": ["scripts/", "docs/"],
+  "path_lookup_dirs": ["."],
+  "skip_dirs": [".git", ".venv", "node_modules", "__pycache__", ".pytest_cache"],
+  "skip_rel_dirs": [".claude/worktrees", "scripts/fixtures"],
+  "skip_paths": [],
+  "unchecked_docs": ["docs/bugs.md"]
+}
