@@ -1,0 +1,191 @@
+# Feature: Bring the template up to the `/build-plan` process used in `notes`
+<!-- TEMPLATE-ONLY-FILE: /init-project deletes this file -->
+
+Kind: build
+
+## Goal
+A project made from the template starts with the process `notes` uses today:
+`/build-plan NNN` builds a whole plan on branch `plan/NNN` with builder and
+reviewer subagents and ends with a report; plans come in two kinds (build and
+fix); every command works the same in Claude Code and Cursor (steps in
+`docs/<name>.md`, short wrappers per tool); rules can live per folder; and
+scripts check the plan (`plan_status.py`) and the folder docs
+(`check_folder_docs.py`). Every part that only fits the notes app's stack is
+replaced by something `/init-project` fills in.
+
+## Context
+Source: `notes` from `a2b8fab` (where plan 004 stopped) to `d2928ff`
+(2026-12-16, plan 009 final report). In that range `notes` built plan 008
+("build a whole plan with one command"), ran it for real on plan 009, and
+fixed bugs B016–B022 in the process scripts. What differs today, file by file:
+
+**Only in `notes` (new):**
+- `docs/build-plan.md`: the orchestrator steps for `/build-plan NNN`,
+  `/build-plan NNN Qn: <answer>`, `/build-plan NNN merge` (at most 3 builders
+  at once, one reviewer at a time, extra-file rule, README changes, questions,
+  proposed fixes, halfway and final report, merge only on `merge`). Wrappers
+  `.claude/commands/build-plan.md`, `.cursor/commands/build-plan.md`.
+- `.claude/agents/task-builder.md`, `.claude/agents/task-reviewer.md`: the two
+  subagents, each pointing to its `docs/` recipe and ending with a fixed reply
+  (`COMMIT`, `CHECKS`, `NEEDS_FILE`, `README_CHANGE`, `QUESTION`,
+  `PROPOSED_FIX`, `NOTE` / `REVIEWED`, `TICKED`, `FIXED`, …).
+- `docs/review-plan.md`, `docs/new-plan.md`, `docs/init-project.md`: the steps
+  that the template still keeps inside `.claude/commands/`, so Cursor can't
+  run them. `docs/review-plan.md` adds an automatic mode (no approval step,
+  small fixes committed, findings to the report, box ticked) and a
+  whole-fix-plan mode.
+- `docs/plans/_fix-template.md` and a `Kind:` line in both templates.
+- `docs/reports/_template.md` and `docs/reports/README.md`.
+- `docs/direction.md`: where the user wants the project to go; `/new-plan`
+  reads it.
+- `scripts/plan_status.py` (+ tests, fixture plans): task states as JSON,
+  `owners <file>`, and `lint` for a plan's task lines.
+- `scripts/check_folder_docs.py` (+ tests, fixture folders), run on the repo by
+  `tests/test_folder_docs.py`.
+- `.claude/settings.json`: commands builders and reviewers may run without a
+  prompt, and denied commands that discard work (`git push`, `reset --hard`,
+  `checkout --`/`.`/`-f`, `branch -D`, `worktree remove --force`, installs).
+- `.cursor/commands/` wrappers for `init-project`, `new-plan`, `review-plan`.
+
+**In both, changed in `notes`:**
+- `scripts/task_worktree.py` (+ tests): `--into BRANCH` on `start`/`finish`
+  (only `main` or the plan's own `plan/NNN`, B016), `plan-start`,
+  `plan-merge` (rebase onto a moved `main` then exit 3, else fast-forward
+  `main` and delete `plan/NNN`), shared helpers. Worktrees stay in
+  `.worktrees/`.
+- `scripts/check_plan_files.py` (+ tests): takes a plan number as well as a
+  path (B019); the rest is ruff formatting.
+- `docs/build-task.md`: picks `plan/NNN` as target when it exists, reads only
+  `AGENTS.md`, the folder `AGENTS.md`/`README.md` files on its path and the
+  plan's binding sections (not the Review section or reports), reports
+  `NEEDS_FILE`/`README_CHANGE`/`QUESTION`/`PROPOSED_FIX` instead of stopping
+  under `/build-plan`, scope check `--base <branch>`.
+- `AGENTS.md`: new "Folder docs" section; Planning covers both plan kinds;
+  Parallel work gains the extra-file rule (`NEEDS_FILE`) and the
+  ask-the-user rule (ask only for a new library, a new or changed design
+  decision, a change to how two parts talk, or Non-goals work); Finishing
+  names `/build-plan`; "a task that asks for Review entries says the builder
+  reports them and the reviewer writes them".
+- `docs/WORKFLOW.md`: rewritten around plan → `/build-plan` → report →
+  answer → merge, with `/build-task` as the by-hand path, a Permissions
+  section, "which doc answers which question", and how folder docs stay
+  current.
+- `docs/plans/_template.md`: `Kind: build`; Context and Reuse are expected,
+  not optional; folder `README.md` files are shared files.
+
+**In the template only (keep):**
+- Worktrees in `.claude/worktrees/NNN-N`, entered with `EnterWorktree` and
+  left with `ExitWorktree` before `finish`, and `finish` run inside a
+  worktree merges but keeps it (plan 004 task 7, user's decision of
+  2026-12-16). `notes` doesn't have this yet, so every `.worktrees/` path in
+  the copied files becomes `.claude/worktrees/` here, including the plan
+  checkout (`.claude/worktrees/plan-NNN`).
+- `TEMPLATE-ONLY` markers, the "Template-only content" section of
+  `docs/WORKFLOW.md`, and the template's own plans.
+- `AGENTS.md` lines "If a task's plan line is wrong, fix the line in its own
+  small commit" (still the by-hand rule) and "Small fixes made in review go in
+  their own commit"; the plan template's shared-file exception and hand-check
+  lines.
+
+**Hard-coded to the notes stack (must become stack-neutral):**
+- `plan_status.py`: `SHARED_NAMES` (`pyproject.toml`, `uv.lock`,
+  `.python-version`, `conftest.py`, `__init__.py`, `.gitignore`), its tests
+  read `notes` plans 003–005.
+- `check_folder_docs.py`: `PATH_PREFIXES` (`backend/`, `frontend/`, `agent/`,
+  `src/` …), `SOURCE_SUFFIXES` (`.py`, `.ts`, `.tsx`), skip folders (`data`,
+  `frontend/dist`), path lookup from `frontend/`, the `AGENT.md` exception.
+- `docs/build-plan.md` step 9 and `docs/build-task.md` step 6 name the
+  `uv`/`ruff`/`npm` commands; `.claude/settings.json` allows `uv run` and
+  `npm --prefix frontend`.
+
+**Lessons from the first real run (notes plan 009 report):**
+- Manual checks were first run in the main checkout on `main`, so they tested
+  the wrong code (Q1). The report's "Manual checks waiting" must name the
+  checkout to run them in (`.claude/worktrees/plan-NNN` here).
+- P1 (proposed, not yet approved in `notes`): `task_worktree.py start` run
+  inside the plan checkout said "Already in worktree" and the builder
+  committed straight on `plan/NNN`. Task 2 makes `start` refuse there with
+  "run from the main checkout", since this plan rewrites that code anyway.
+
+## Non-goals
+- Notes-only parts: visual UI editing (`docs/ui-editing.md`,
+  `docs/ui-finish.md`, `/ui-finish`, `scripts/ui_size_report.py`, the
+  `/design` workbench), `frontend/AGENTS.md`,
+  `backend/notes_app/README.md`/`AGENTS.md`, the vitest `vmThreads` setting,
+  `docs/setup.md`, `docs/plans/architecture-brief.md`, notes decisions.
+- Folder `README.md`/`AGENTS.md` files for the template's own folders.
+- Moving `notes` to `.claude/worktrees/` (a separate plan in `notes`).
+- Cursor's permission allowlist: it lives in Cursor's settings, not the repo;
+  `docs/WORKFLOW.md` lists the commands to add.
+- Notes report proposal P2 and any `notes` change after `d2928ff`.
+
+## Constraints
+- Stack-neutral: recipes name the Install, Build, Test, Lint/format commands
+  of `AGENTS.md`, never `uv`/`ruff`/`npm` commands for the project's code.
+  `uv run scripts/...` stays, as it already does for the scripts.
+- `scripts/` stays Python stdlib only, Python 3.10+.
+- Every stack-specific value the scripts need lives in one file,
+  `scripts/process_config.json`, with template defaults that work on this
+  repo; `/init-project` fills it in (task 10). It is a shared file, so only
+  task 1 (which creates it) and Integration touch it.
+- Worktrees: `.claude/worktrees/NNN-N` for tasks, `.claude/worktrees/plan-NNN`
+  for the plan checkout. Claude Code agents use `EnterWorktree`/`ExitWorktree`
+  where they have them, else `cd` (as `docs/build-task.md` already says).
+- Task 6 creates `docs/reports/README.md`, a guide for readers in a new
+  folder no other task touches, so it is a named exception to the rule that
+  folder READMEs belong to the Integration task.
+- `AGENTS.md` stays under 100 lines (the `/init-project` check).
+- Copy wording from `notes` where it is already stack-neutral; change only
+  paths, stack commands and notes-specific examples.
+- Built with `/build-task` and `/review-plan` per task, since `/build-plan`
+  doesn't exist here until this plan is merged.
+
+## Reuse
+- `notes` `scripts/task_worktree.py` already has `--into`, `plan-start`,
+  `plan-merge` and their tests; the template's copy already has
+  `.claude/worktrees/` and finish-from-inside. Task 2 merges the two, it
+  doesn't rewrite either.
+- `plan_status.py` imports `parse_task_files`, `in_scope`, `resolve_plan` and
+  `PlanError` from `check_plan_files.py`; it doesn't copy them.
+- Both new scripts read `scripts/process_config.json` through one loader,
+  `scripts/process_config.py` (task 1), not each with its own parser.
+- Recipes, agents, wrappers and templates are copied from `notes` at
+  `d2928ff` and edited, not rewritten.
+
+## Tasks
+<!--
+Rules (see docs/WORKFLOW.md):
+- `files:` lists EVERY file the task may create, edit, or delete.
+- `depends on:` uses task numbers. Tasks with no dependency between them may run in parallel.
+- `done when:` is one command that exits 0 on success.
+- Shared files belong only to the final Integration task, unless Constraints names an exception.
+-->
+- [ ] 1. Process config: `scripts/process_config.json` with keys `shared_names` (default `[".gitignore"]`), `shared_paths` (`[".cursor/worktrees.json", ".claude/settings.json"]`), `not_shared_prefixes` (`["scripts/fixtures/"]`), `source_suffixes` (`[".py"]`), `path_prefixes` (`["scripts/", "docs/"]`), `path_lookup_dirs` (`["."]`), `skip_dirs` (`[".git", ".venv", "node_modules", "__pycache__", ".pytest_cache"]`), `skip_rel_dirs` (`[".claude/worktrees", "scripts/fixtures"]`), `skip_paths` (`[]`), `unchecked_docs` (`["docs/bugs.md"]`); `scripts/process_config.py` loads it (path overridable for tests), fills a missing key with its default, and raises a clear error on a wrong type; tests | files: scripts/process_config.json, scripts/process_config.py, scripts/test_process_config.py | depends on: none | done when: `uv run --with pytest pytest scripts/test_process_config.py -q`
+- [ ] 2. Worktree script on plan branches: port `--into BRANCH` (only `main` or `plan/NNN`, B016), `plan-start` and `plan-merge` from notes into the template's `task_worktree.py`, keeping `.claude/worktrees/`, the EnterWorktree notes in its docstring and finish-from-inside; the plan checkout is `.claude/worktrees/plan-NNN`; `start` run inside the plan checkout exits 1 with "run start from the main checkout" (notes report 009, P1); port notes' tests (two tasks finishing into one plan branch, plan-merge exit 3 and 0, B016) next to the template's own | files: scripts/task_worktree.py, scripts/test_task_worktree.py | depends on: none | done when: `uv run --with pytest pytest scripts/test_task_worktree.py -q && grep -q "plan-merge" scripts/task_worktree.py && ! grep -q '"\.worktrees"' scripts/task_worktree.py`
+- [ ] 3. Plan numbers in the scope check: `check_plan_files.py` accepts `008` as well as a path (`resolve_plan`, B019) and is ruff-formatted like notes; tests for number, path, missing and duplicate numbers | files: scripts/check_plan_files.py, scripts/test_check_plan_files.py | depends on: none | done when: `uv run --with pytest pytest scripts/test_check_plan_files.py -q && grep -q "def resolve_plan" scripts/check_plan_files.py`
+- [ ] 4. `scripts/plan_status.py` from notes (status, owners, lint; fixes B017 cycles, B018 globs over shared files, B022 fixtures not shared), with its shared-file names, paths and not-shared prefixes read through `process_config.py`; its tests run only on fixture plans (notes' 101–105, plus one using a custom config), not on real plans | files: scripts/plan_status.py, scripts/test_plan_status.py, scripts/fixtures/plans/* | depends on: 1, 3 | done when: `uv run --with pytest pytest scripts/test_plan_status.py -q && uv run scripts/plan_status.py lint docs/plans/000-example.md`
+- [ ] 5. `scripts/check_folder_docs.py` from notes (README names every source file and no missing one; paths in `README.md`/`AGENTS.md` exist; every command has both wrappers naming an existing `docs/<name>.md`; every `CLAUDE.md` is only `@AGENTS.md` with an `AGENTS.md` beside it; a source folder with a `README.md` has an `AGENTS.md` naming it; B021), with path prefixes, lookup folders, source suffixes, skip folders and unchecked docs read through `process_config.py` and the notes-only `AGENT.md` exception removed; notes' fixture folders and tests, plus one test with a custom config | files: scripts/check_folder_docs.py, scripts/test_check_folder_docs.py, scripts/fixtures/folder_docs/* | depends on: 1 | done when: `uv run --with pytest pytest scripts/test_check_folder_docs.py -q`
+- [ ] 6. Orchestrator recipe and report: `docs/build-plan.md` from notes with `.claude/worktrees/plan-NNN`, the full checks in step 9 named as the Test, Build and Lint/format commands of `AGENTS.md` plus `uv run scripts/check_folder_docs.py`, and "Manual checks waiting" entries that name the checkout to run them in; `docs/reports/_template.md` (its Manual checks section says the same) and `docs/reports/README.md` without the notes history lines; wrappers `.claude/commands/build-plan.md` and `.cursor/commands/build-plan.md` | files: docs/build-plan.md, docs/reports/_template.md, docs/reports/README.md, .claude/commands/build-plan.md, .cursor/commands/build-plan.md | depends on: 2, 4 | done when: `grep -q "claude/worktrees/plan-NNN" docs/build-plan.md && ! grep -qE "\.worktrees/|ruff|npm --prefix" docs/build-plan.md && grep -q "docs/build-plan.md" .claude/commands/build-plan.md && grep -q "docs/build-plan.md" .cursor/commands/build-plan.md && test -f docs/reports/_template.md`
+- [ ] 7. Subagents: `.claude/agents/task-builder.md` and `.claude/agents/task-reviewer.md` from notes, with `EnterWorktree` and `ExitWorktree` added to their tools and the reviewer's whole-fix-plan checkout at `.claude/worktrees/plan-NNN` | files: .claude/agents/task-builder.md, .claude/agents/task-reviewer.md | depends on: 6 | done when: `grep -q "EnterWorktree" .claude/agents/task-builder.md && grep -qi "whole fix plan" .claude/agents/task-reviewer.md && ! grep -q "\.worktrees/" .claude/agents/*.md`
+- [ ] 8. Build and review recipes on plan branches: `docs/build-task.md` gains notes' plan-branch target, read-only-what-you-need list, `NEEDS_FILE`/`README_CHANGE`/`QUESTION`/`PROPOSED_FIX` lines and `--base <branch>` scope check, keeping its EnterWorktree/ExitWorktree steps and stack-neutral check commands, and adds `uv run scripts/check_folder_docs.py` to its checks; new `docs/review-plan.md` from notes (by-hand and automatic modes, whole fix plan) with `.claude/worktrees/` paths and stack-neutral checks; `.claude/commands/review-plan.md` becomes a wrapper and `.cursor/commands/review-plan.md` is added; both `build-task` wrappers mention `plan/NNN` | files: docs/build-task.md, docs/review-plan.md, .claude/commands/review-plan.md, .cursor/commands/review-plan.md, .claude/commands/build-task.md, .cursor/commands/build-task.md | depends on: 2 | done when: `grep -q "plan/NNN" docs/build-task.md && grep -q "EnterWorktree" docs/build-task.md && grep -qi "whole fix plan" docs/review-plan.md && grep -q "docs/review-plan.md" .claude/commands/review-plan.md && grep -q "docs/review-plan.md" .cursor/commands/review-plan.md && ! grep -qE "\.worktrees/|ruff|npm --prefix" docs/build-task.md docs/review-plan.md`
+- [ ] 9. Two kinds of plan: `docs/plans/_template.md` gains `Kind: build` and notes' Context/Reuse wording while keeping the template's shared-file exception and hand-check lines; new `docs/plans/_fix-template.md`; new `docs/new-plan.md` from notes (pick the kind, read `docs/direction.md` and folder docs, `fix from report NNN: P1, P3`), with its Check step also running `uv run scripts/plan_status.py lint <plan>`; `.claude/commands/new-plan.md` becomes a wrapper and `.cursor/commands/new-plan.md` is added | files: docs/plans/_template.md, docs/plans/_fix-template.md, docs/new-plan.md, .claude/commands/new-plan.md, .cursor/commands/new-plan.md | depends on: none | done when: `grep -q "Kind: build" docs/plans/_template.md && grep -q "Kind: fix" docs/plans/_fix-template.md && grep -q "docs/new-plan.md" .claude/commands/new-plan.md && grep -q "docs/new-plan.md" .cursor/commands/new-plan.md`
+- [ ] 10. `/init-project` for every agent: move the steps of `.claude/commands/init-project.md` to new `docs/init-project.md`; step 3 also proposes `scripts/process_config.json` values (shared files, source file suffixes, top folders for path checks, build output to skip) and the stack's commands for the `.claude/settings.json` allow list; step 4 writes them and keeps `docs/direction.md` for the user; step 5 also runs `uv run scripts/check_folder_docs.py` and `python -m json.tool` on both JSON files; step 6 names all three files of the command; wrappers `.claude/commands/init-project.md` and new `.cursor/commands/init-project.md` | files: docs/init-project.md, .claude/commands/init-project.md, .cursor/commands/init-project.md | depends on: 1 | done when: `grep -q "process_config.json" docs/init-project.md && grep -q "settings.json" docs/init-project.md && grep -q "docs/init-project.md" .claude/commands/init-project.md && grep -q "docs/init-project.md" .cursor/commands/init-project.md`
+- [ ] 11. Integration: `AGENTS.md` (Commands gain "Folder docs check: `uv run scripts/check_folder_docs.py`" and "Plan status: `uv run scripts/plan_status.py`"; a short Folder docs section; Planning covers both kinds and points to `docs/new-plan.md`; Parallel work gains the extra-file rule and ask-the-user rule; Finishing names `/build-plan`; the Review-entries line; keep the template-only lines from Context; under 100 lines); `docs/WORKFLOW.md` rewritten from notes around plan, `/build-plan`, report, answer, merge, with `.claude/worktrees/` paths, a Permissions section, "which doc answers which question" without the notes `AGENT.md` row, and the Template-only content section kept; `docs/direction.md` from notes with "project" for "app"; `README.md` What's inside table and Use it steps; `.claude/settings.json` with notes' git allow and deny lists and `uv run scripts/` (stack commands left for `/init-project`); `.gitignore` adds `.claude/settings.local.json`; this plan's Review | files: AGENTS.md, docs/WORKFLOW.md, docs/direction.md, README.md, .claude/settings.json, .gitignore, docs/plans/005-sync-build-plan-from-notes.md | depends on: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 | done when: `uv run --with pytest pytest scripts/ -q && uv run scripts/check_folder_docs.py && python -m json.tool .claude/settings.json > /dev/null && test $(wc -l < AGENTS.md) -lt 100 && grep -q "/build-plan" docs/WORKFLOW.md && ! grep -rqE "\.worktrees/" AGENTS.md docs/WORKFLOW.md docs/build-plan.md docs/build-task.md docs/review-plan.md .claude`
+
+## Verification
+- Every task's done-when, then task 11's on the whole branch.
+- `grep -rnE "uv sync|ruff|npm --prefix|pyproject|notes_app|frontend/" AGENTS.md docs/*.md .claude .cursor` prints nothing that isn't an example of a stack in `docs/init-project.md`.
+- By hand, in a scratch clone of this branch before `/init-project`:
+  `/build-plan 000` builds the example plan end to end (plan-start, 3
+  builders, reviewers, report, `merge`), then `/init-project Python, uv,
+  pytest, ruff` leaves no `TODO(init)` and `uv run scripts/check_folder_docs.py`
+  passes. Record how long the run took and how often it stopped.
+
+## Future directions
+- Port `.claude/worktrees/` and the start-inside-plan-checkout guard back to
+  `notes` (a fix plan there).
+- Once `notes` changes the process again, repeat this comparison from
+  `d2928ff`.
+
+## Review
+<!-- Filled in after the build: misses, unplanned extras, deviations. -->
