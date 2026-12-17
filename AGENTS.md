@@ -22,6 +22,7 @@ Full workflow and reasons: `docs/WORKFLOW.md`.
 
 - TODO(init)
 - Raise specific errors; don't swallow errors silently.
+- A test about a file that `/init-project` fills in must still pass after it is filled in; don't assert on the template's default values.
 - A test that checks a field is absent must be able to fail: assert on what the code sends (the request body or the stored row), not on a value built by a function that only copies named fields.
 - Before writing a helper, check `docs/decisions/` and the core modules for one that already exists, and use it.
 - When replacing a code path, list the cases the old one handled and add a test for each before deleting it.
