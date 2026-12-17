@@ -39,6 +39,7 @@ Full workflow and reasons: `docs/WORKFLOW.md`.
 - Use this structure: Goal, Non-goals, Constraints, then a task list.
 - Every task needs a checkbox, the files it touches, its dependencies, and a "done when" command.
 - Write each task on one line. Write dependencies as task numbers, not "first"/"then".
+- A task whose recipe or code runs a script another task creates depends on that task, even if they share no files.
 - Don't edit source code while planning.
 - Don't paste the plan into chat. Write the file and give a 3-line summary.
 - Don't run Markdown formatters on `docs/plans/*.md`; edit plans by hand so diffs stay reviewable.
