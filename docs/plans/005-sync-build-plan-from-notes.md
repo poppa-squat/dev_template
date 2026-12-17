@@ -262,3 +262,10 @@ Rules (see docs/WORKFLOW.md):
 - Compared with `notes` `d2928ff`: both agents differ only by the planned changes (`EnterWorktree, ExitWorktree` added to `tools:`, the reviewer's whole-fix-plan checkout at `.claude/worktrees/plan-NNN`). Their names and reply lines match what `docs/build-plan.md` expects, and the `start|finish NNN N --into plan/NNN` call matches `task_worktree.py`.
 - Missed: nothing. Unplanned: nothing. The gap task 6's review left (`/build-plan` can't run on `main` without these agents) is closed.
 - Process: no new rule.
+
+### 2026-12-17, task 11 (Integration, written by the builder)
+- Verification grep (`uv sync|ruff|npm --prefix|pyproject|notes_app|frontend/` over `AGENTS.md docs/*.md .claude .cursor`): only examples of a stack in `docs/init-project.md` and two lines of the B002 entry in `docs/bugs.md`.
+- Waiting, by hand: the Verification run of `/build-plan 000` and then `/init-project Python, uv, pytest, ruff` in a scratch clone of this branch (time taken, how often it stopped).
+- `.claude/settings.json` allows `uv run scripts/` and `uv run --with pytest pytest scripts/` instead of notes' `uv run` and `uv sync`, and leaves out the `npm --prefix frontend` allow and deny lines; `/init-project` adds the stack's commands. `docs/WORKFLOW.md` Permissions lists the same commands for Cursor's allowlist (the plan's Non-goal).
+- `AGENTS.md` names `.claude/settings.json`, `scripts/process_config.json` and folder `README.md` files below the top as shared files; the template-only Planning, Finishing and Code style lines are kept.
+- Run task 11's done-when inside a task worktree or with `.claude/worktrees/` empty: its `grep -r … .claude` also searches other checkouts under `.claude/worktrees/`, where this plan file names `.worktrees/`.

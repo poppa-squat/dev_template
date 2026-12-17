@@ -3,3 +3,5 @@ __pycache__/
 .pytest_cache/
 # Per-task worktrees made by scripts/task_worktree.py and Claude Code
 .claude/worktrees/
+# Your own Claude Code permissions (the shared ones are in .claude/settings.json)
+.claude/settings.local.json
