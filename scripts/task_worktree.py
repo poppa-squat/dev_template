@@ -37,7 +37,9 @@ plan-merge: puts `plan/NNN` on main. If main has moved, rebases `plan/NNN`
             needed) and exits 3: re-run the checks there, then run
             `plan-merge` again from the main checkout. Otherwise fast-forwards
             main in the main checkout, then deletes `plan/NNN` and
-            `.claude/worktrees/plan-NNN`.
+            `.claude/worktrees/plan-NNN`. If main already has every commit
+            of a `plan/NNN` that has moved (an earlier run merged but failed
+            to clean up), it only cleans up.
 
 Exit codes: 0 done, 1 failed (message on stderr; nothing half-done is left),
 2 bad arguments, 3 rebased onto new commits: re-run the checks in the
@@ -404,6 +406,11 @@ def plan_merge(plan: str, cwd: Path) -> int:
         require_clean(checkout, "plan's work")
     ahead = int(git(root, "rev-list", "--count", f"{MAIN}..{branch}").stdout)
     if ahead == 0:
+        if branch_moved(root, branch):
+            # An earlier plan-merge moved main but failed to clean up.
+            print(f"{branch} is already merged into {MAIN}.")
+            remove_plan(root, path, branch, checkout is not None)
+            return 0
         raise TaskError(f"{branch} has no commits that {MAIN} lacks; nothing to merge")
 
     if not is_ancestor(root, MAIN, branch):
@@ -423,12 +430,17 @@ def plan_merge(plan: str, cwd: Path) -> int:
         return EXIT_REBASED
     head = git(root, "log", "-1", "--format=%h %s", MAIN).stdout.strip()
     print(f"Merged {branch} into {MAIN}: {head}")
-    if checkout is not None:
+    remove_plan(root, path, branch, checkout is not None)
+    return 0
+
+
+def remove_plan(root: Path, path: Path, branch: str, has_checkout: bool) -> None:
+    """Remove the plan checkout (if any) and the merged plan branch."""
+    if has_checkout:
         git(root, "worktree", "remove", str(path))
         print(f"Removed worktree {path}.")
     git(root, "branch", "-d", branch)
     print(f"Deleted branch {branch}.")
-    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

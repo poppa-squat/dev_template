@@ -31,4 +31,19 @@ A bug found in review gets an entry too; say which review found it under **Sympt
 
 ## Entries
 
-_None yet._
+### B001: `plan-merge` can't finish after it merged but failed to clean up
+- **Date:** 2026-12-17
+- **Status:** fixed
+- **Commit:** Fix B001: plan-merge cleans up after a run that merged but failed to remove the plan checkout
+- **Area:** scripts
+
+**Symptom:** Found in the review of plan 005 task 2. If `plan-merge` fast-forwarded `main` but then failed to remove `.claude/worktrees/plan-NNN` (e.g. the worktree was locked), it exited 1, and every later run said "plan/NNN has no commits that main lacks; nothing to merge". The branch and checkout stayed behind, against the script's "nothing half-done is left".
+
+**Cause:** `plan_merge` in `scripts/task_worktree.py` treated "nothing ahead of main" only as an error. `finish` already handles this case for task branches through `branch_moved`; `plan_merge` (ported from `notes`) didn't.
+
+**Fix:** When `plan/NNN` has nothing that `main` lacks but has moved since `plan-start` made it, `plan-merge` says it is already merged and only removes the plan checkout and branch (shared `remove_plan` helper). A branch that never moved still fails with "nothing to merge", as before.
+
+**Test:** `scripts/test_task_worktree.py::test_plan_merge_again_cleans_up_after_failed_removal` (and `test_plan_merge_without_plan_commits_fails` still passes).
+
+**Follow-ups:** Port to `notes`, which has the same code.
+

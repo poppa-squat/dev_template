@@ -501,3 +501,21 @@ def test_plan_merge_removes_existing_plan_checkout(repo):
     assert git(repo, "log", "-1", "--format=%s") == "plan work"
     assert not pc.exists()
     assert git(repo, "branch", "--list", "plan/003") == ""
+
+
+def test_plan_merge_again_cleans_up_after_failed_removal(repo):
+    # B001: main was fast-forwarded but removing the plan checkout failed;
+    # running plan-merge again must clean up, not say "nothing to merge".
+    pc = plan_checkout(repo)
+    commit(pc, "p.txt", "p\n", "plan work")
+    git(repo, "worktree", "lock", str(pc))
+    first = run(repo, "plan-merge", "003")
+    assert first.returncode == 1
+    assert git(repo, "log", "-1", "--format=%s") == "plan work"
+    assert pc.exists()
+    git(repo, "worktree", "unlock", str(pc))
+    again = run(repo, "plan-merge", "003")
+    assert again.returncode == 0, again.stderr
+    assert "already merged" in again.stdout
+    assert not pc.exists()
+    assert git(repo, "branch", "--list", "plan/003") == ""
