@@ -23,9 +23,18 @@ def write(tmp_path: Path, data: object) -> Path:
     return file
 
 
-def test_repo_file_matches_defaults():
-    assert json.loads(process_config.DEFAULT_PATH.read_text()) == DEFAULTS
-    assert load() == DEFAULTS
+def test_repo_file_loads_with_every_key(monkeypatch):
+    # /init-project fills the repo file with the project's own values, so this
+    # checks only that it loads and has every key, not that it equals DEFAULTS.
+    monkeypatch.delenv(process_config.ENV_VAR, raising=False)
+    config = load()
+    assert set(config) == set(DEFAULTS)
+    assert set(json.loads(process_config.DEFAULT_PATH.read_text())) == set(DEFAULTS)
+
+
+def test_unknown_key_raises(tmp_path):
+    with pytest.raises(ConfigError, match="unknown key `source_suffix`"):
+        load(write(tmp_path, {"source_suffix": [".py"]}))
 
 
 def test_missing_keys_get_defaults(tmp_path):

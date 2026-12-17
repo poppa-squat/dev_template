@@ -14,7 +14,7 @@ Every value is a list of strings:
     unchecked_docs       docs whose paths are not checked
 
 `/init-project` fills the file in. A key missing from the file gets its default
-below; a key with the wrong type raises `ConfigError`. Tests pass `path`, or
+below; an unknown key or a key with the wrong type raises `ConfigError`. Tests pass `path`, or
 set the `PROCESS_CONFIG` environment variable for a script run as a
 subprocess.
 """
@@ -72,7 +72,8 @@ def load(path: str | os.PathLike[str] | None = None) -> dict[str, list[str]]:
     config = copy.deepcopy(DEFAULTS)
     for key, value in data.items():
         if key not in DEFAULTS:
-            continue
+            known = ", ".join(sorted(DEFAULTS))
+            raise ConfigError(f"{file}: unknown key `{key}` (known keys: {known})")
         if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
             raise ConfigError(
                 f"{file}: `{key}` must be a list of strings, got {json.dumps(value)}"
