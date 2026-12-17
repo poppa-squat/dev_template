@@ -5,7 +5,10 @@
 """Fail if the working tree changes files outside a plan task's `files:` list.
 
 Usage:
-    uv run scripts/check_plan_files.py <plan.md> <task-number> [--base REF] [--staged]
+    uv run scripts/check_plan_files.py <plan> <task-number> [--base REF] [--staged]
+
+<plan> is a plan file, or its number such as `008` (`docs/plans/008-*.md`,
+looked up from the repo root).
 
 Changed files are:
     git diff --name-only <base>            (committed + uncommitted tracked changes)
@@ -55,6 +58,20 @@ def parse_task_files(plan_text: str, task: int) -> list[str]:
     raise PlanError(f"task {task} not found in plan")
 
 
+def resolve_plan(arg: str, root: Path) -> Path:
+    """Turn a path or a plan number such as `008` into a plan file path."""
+    path = Path(arg)
+    if path.is_file():
+        return path
+    if arg.isdigit():
+        found = sorted((root / "docs" / "plans").glob(f"{int(arg):03d}-*.md"))
+        if len(found) == 1:
+            return found[0]
+        if len(found) > 1:
+            raise PlanError(f"more than one plan numbered {arg}: {found}")
+    raise PlanError(f"plan not found: {arg}")
+
+
 def in_scope(path: str, entries: list[str]) -> bool:
     for entry in entries:
         if entry.endswith("/"):
@@ -77,8 +94,12 @@ def git(args: list[str], cwd: Path) -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
+def repo_root() -> Path:
+    return Path(git(["rev-parse", "--show-toplevel"], Path.cwd())[0])
+
+
 def changed_files(base: str, staged: bool) -> list[str]:
-    root = Path(git(["rev-parse", "--show-toplevel"], Path.cwd())[0])
+    root = repo_root()
     if staged:
         files = git(["diff", "--cached", "--name-only", "--no-renames", base], root)
     else:
@@ -89,17 +110,26 @@ def changed_files(base: str, staged: bool) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("plan", type=Path, help="plan file, e.g. docs/plans/001-x.md")
+    parser.add_argument(
+        "plan", help="plan file or number, e.g. docs/plans/001-x.md or 001"
+    )
     parser.add_argument("task", type=int, help="task number in the plan")
-    parser.add_argument("--base", default=None,
-                        help="git ref to diff against (default: main, or HEAD with --staged)")
-    parser.add_argument("--staged", action="store_true",
-                        help="check only staged changes (for pre-commit hooks)")
+    parser.add_argument(
+        "--base",
+        default=None,
+        help="git ref to diff against (default: main, or HEAD with --staged)",
+    )
+    parser.add_argument(
+        "--staged",
+        action="store_true",
+        help="check only staged changes (for pre-commit hooks)",
+    )
     args = parser.parse_args(argv)
     base = args.base or ("HEAD" if args.staged else "main")
 
     try:
-        entries = parse_task_files(args.plan.read_text(encoding="utf-8"), args.task)
+        plan = resolve_plan(args.plan, repo_root())
+        entries = parse_task_files(plan.read_text(encoding="utf-8"), args.task)
         changed = changed_files(base, args.staged)
     except (OSError, PlanError) as exc:
         print(f"check_plan_files: error: {exc}", file=sys.stderr)
@@ -107,13 +137,18 @@ def main(argv: list[str] | None = None) -> int:
 
     outside = [f for f in changed if not in_scope(f, entries)]
     if outside:
-        print(f"check_plan_files: {len(outside)} file(s) changed outside task "
-              f"{args.task}'s `files:` list (base: {base}):", file=sys.stderr)
+        print(
+            f"check_plan_files: {len(outside)} file(s) changed outside task "
+            f"{args.task}'s `files:` list (base: {base}):",
+            file=sys.stderr,
+        )
         for f in outside:
             print(f"  {f}", file=sys.stderr)
         return 1
-    print(f"check_plan_files: OK, {len(changed)} changed file(s) all in task "
-          f"{args.task}'s scope (base: {base})")
+    print(
+        f"check_plan_files: OK, {len(changed)} changed file(s) all in task "
+        f"{args.task}'s scope (base: {base})"
+    )
     return 0
 
 

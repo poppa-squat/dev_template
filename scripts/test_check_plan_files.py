@@ -29,14 +29,17 @@ GIT_ENV = {
     **os.environ,
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
-    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
-    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.com",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.com",
 }
 
 
 def git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=repo, env=GIT_ENV, check=True,
-                   capture_output=True)
+    subprocess.run(
+        ["git", *args], cwd=repo, env=GIT_ENV, check=True, capture_output=True
+    )
 
 
 def write(repo: Path, rel: str, text: str = "x\n") -> None:
@@ -57,8 +60,13 @@ def repo(tmp_path: Path) -> Path:
 
 
 def run(repo: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(SCRIPT), "plan.md", *args],
-                          cwd=repo, env=GIT_ENV, capture_output=True, text=True)
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "plan.md", *args],
+        cwd=repo,
+        env=GIT_ENV,
+        capture_output=True,
+        text=True,
+    )
 
 
 def test_no_changes_passes(repo):
@@ -143,14 +151,67 @@ def test_task_without_files_field_is_usage_error(repo):
 
 
 def test_missing_plan_file_is_usage_error(repo):
-    result = subprocess.run([sys.executable, str(SCRIPT), "nope.md", "1"],
-                            cwd=repo, env=GIT_ENV, capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "nope.md", "1"],
+        cwd=repo,
+        env=GIT_ENV,
+        capture_output=True,
+        text=True,
+    )
     assert result.returncode == 2
 
 
 def test_runs_from_subdirectory(repo):
     write(repo, "src/a.py", "changed\n")
-    result = subprocess.run([sys.executable, str(SCRIPT), "../plan.md", "1"],
-                            cwd=repo / "src", env=GIT_ENV, capture_output=True,
-                            text=True)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "../plan.md", "1"],
+        cwd=repo / "src",
+        env=GIT_ENV,
+        capture_output=True,
+        text=True,
+    )
     assert result.returncode == 0, result.stderr
+
+
+def run_with_plan_arg(repo: Path, plan_arg: str, *args: str):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), plan_arg, *args],
+        cwd=repo,
+        env=GIT_ENV,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_plan_given_by_number(repo):
+    # B019: the recipes pass a plan number such as 008, not only a path.
+    write(repo, "docs/plans/008-x.md", PLAN)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "plan")
+    write(repo, "src/a.py", "changed\n")
+    assert run_with_plan_arg(repo, "008", "1").returncode == 0
+    assert run_with_plan_arg(repo, "8", "1").returncode == 0
+    assert run_with_plan_arg(repo, "008", "5").returncode == 1
+
+
+def test_plan_number_found_from_a_subfolder(repo):
+    write(repo, "docs/plans/008-x.md", PLAN)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "plan")
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "008", "1"],
+        cwd=repo / "src",
+        env=GIT_ENV,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_unknown_or_ambiguous_plan_number_is_a_usage_error(repo):
+    assert run_with_plan_arg(repo, "009", "1").returncode == 2
+    write(repo, "docs/plans/008-a.md", PLAN)
+    write(repo, "docs/plans/008-b.md", PLAN)
+    result = run_with_plan_arg(repo, "008", "1")
+    assert result.returncode == 2
+    assert "more than one plan" in result.stderr
